@@ -51,3 +51,21 @@
 .scene-assign{display:block;width:100%;margin-top:8px;background:#111a2d;color:#dbe2ef;border:1px solid #34415b;border-radius:6px;padding:7px;font:inherit;font-size:9px}
 .preview-assign{display:block;width:calc(100% - 16px);margin:0 8px 8px;background:#111a2d;color:#dbe2ef;border:1px solid #34415b;border-radius:6px;padding:7px;font:inherit;font-size:9px}
 @media(max-width:650px){.scene-toolbar{align-items:stretch;flex-direction:column}.scene-toolbar .primary-btn{width:100%}}
+
+
+.cloud-upload-row{display:grid;gap:7px;margin:10px 0 12px}
+.cloud-upload-row .primary-btn{justify-self:start}
+.cloud-upload-row small{font-size:9px;line-height:1.5;color:#8796af}
+.cloud-upload-row button:disabled{opacity:.45;cursor:not-allowed}
+.cloud-modal[hidden]{display:none}
+.cloud-modal{position:fixed;inset:0;z-index:20;background:#050914cc;display:grid;place-items:center;padding:18px}
+.cloud-modal-card{position:relative;width:min(100%,390px);padding:25px;background:#111a2d;border:1px solid #394766;border-radius:14px;box-shadow:0 25px 80px #0009}
+.cloud-modal-card h2{font:600 20px 'Space Grotesk';margin:8px 0}
+.cloud-modal-card p{font-size:11px;line-height:1.6;color:#9aa9c1}
+.cloud-modal-card form{display:grid;gap:8px;margin-top:18px}
+.cloud-modal-card label{font-size:10px;color:#c5cfe0}
+.cloud-modal-card input{width:100%;padding:11px;border:1px solid #34415b;border-radius:7px;background:#0a1222;color:#f3f5fb;font:inherit;font-size:12px;margin-bottom:7px}
+.cloud-modal-card form button{margin-top:7px}
+.cloud-modal-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:#aab6cb;font-size:24px;cursor:pointer}
+.cloud-modal-help{font-size:9px!important;color:#8291aa!important;margin-top:16px}
+@media(max-width:650px){.cloud-modal-card{padding:20px}.cloud-upload-row .primary-btn{width:100%}}
