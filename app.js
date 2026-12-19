@@ -17,19 +17,116 @@
   const sceneList = document.getElementById('sceneList');
   const sceneEmpty = document.getElementById('sceneEmpty');
   const addSceneBtn = document.getElementById('addSceneBtn');
+  const storageProgress = document.getElementById('storageProgress');
+  const storageStatus = document.getElementById('storageStatus');
 
-  // Les URL temporaires ne vivent que pendant cette session de navigateur.
   let files = [];
   let scenes = [];
   let nextSceneId = 1;
   let toastTimer = null;
+  let database = null;
+  let saveQueue = Promise.resolve();
+  let storageAvailable = false;
   const MAX_FILE_SIZE = 40 * 1024 * 1024;
+  const DATABASE_NAME = 'MangaToAnimeAI';
+  const DATABASE_VERSION = 1;
 
   function notify(message) {
     toast.textContent = message;
     toast.classList.add('show');
     window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3400);
+    toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3600);
+  }
+
+  function setStorageState(message, saved) {
+    if (storageStatus) storageStatus.textContent = message;
+    if (storageProgress) {
+      storageProgress.style.width = saved ? '100%' : '0%';
+      storageProgress.style.background = saved ? '#79d9ad' : '#9a80ff';
+    }
+  }
+
+  function openDatabase() {
+    return new Promise((resolve, reject) => {
+      if (!('indexedDB' in window)) {
+        reject(new Error('Le stockage local n’est pas disponible dans ce navigateur.'));
+        return;
+      }
+      const request = indexedDB.open(DATABASE_NAME, DATABASE_VERSION);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('workspace')) {
+          db.createObjectStore('workspace', { keyPath: 'id' });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error('Ouverture du stockage impossible.'));
+      request.onblocked = () => reject(new Error('Le stockage est bloqué par un autre onglet.'));
+    });
+  }
+
+  function readWorkspace() {
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction('workspace', 'readonly');
+      const request = transaction.objectStore('workspace').get('main');
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error('Lecture impossible.'));
+    });
+  }
+
+  function persistWorkspace() {
+    if (!storageAvailable || !database) return Promise.resolve(false);
+    const snapshot = {
+      id: 'main',
+      files: files.map(item => ({
+        id: item.id,
+        name: item.file.name,
+        type: item.file.type,
+        size: item.file.size,
+        lastModified: item.file.lastModified,
+        isPdf: item.isPdf,
+        sceneId: item.sceneId,
+        blob: item.file
+      })),
+      scenes: scenes.map(scene => ({ id: scene.id, name: scene.name })),
+      nextSceneId
+    };
+
+    saveQueue = saveQueue.then(() => new Promise((resolve, reject) => {
+      const transaction = database.transaction('workspace', 'readwrite');
+      transaction.objectStore('workspace').put(snapshot);
+      transaction.oncomplete = () => resolve(true);
+      transaction.onerror = () => reject(transaction.error || new Error('Sauvegarde impossible.'));
+      transaction.onabort = () => reject(transaction.error || new Error('Sauvegarde interrompue.'));
+    })).then(() => {
+      setStorageState('Sauvegardé', true);
+      return true;
+    }).catch(error => {
+      setStorageState('Erreur', false);
+      console.error('MangaToAnime AI storage:', error);
+      notify('La sauvegarde locale a échoué. Vérifiez l’espace disponible sur votre appareil.');
+      return false;
+    });
+    return saveQueue;
+  }
+
+  function restoreWorkspace(data) {
+    if (!data) return;
+    scenes = Array.isArray(data.scenes) ? data.scenes : [];
+    nextSceneId = Number(data.nextSceneId) || (scenes.length + 1);
+    files = (Array.isArray(data.files) ? data.files : []).filter(item => item && item.blob).map(item => {
+      const restoredFile = new File([item.blob], item.name || 'manga-file', {
+        type: item.type || item.blob.type || '',
+        lastModified: item.lastModified || Date.now()
+      });
+      return {
+        id: item.id || (Date.now() + Math.random()),
+        file: restoredFile,
+        isPdf: Boolean(item.isPdf),
+        sceneId: item.sceneId || null,
+        url: URL.createObjectURL(restoredFile)
+      };
+    });
   }
 
   function formatSize(bytes) {
@@ -46,14 +143,12 @@
     if (item.url) URL.revokeObjectURL(item.url);
   }
 
-  function createFileRow(item, index) {
+  function createFileRow(item) {
     const row = document.createElement('li');
     row.className = 'file-row';
-
     const type = document.createElement('span');
     type.className = 'file-type';
     type.textContent = item.isPdf ? 'PDF' : 'IMG';
-
     const info = document.createElement('span');
     info.className = 'file-info';
     const name = document.createElement('b');
@@ -61,7 +156,6 @@
     const size = document.createElement('small');
     size.textContent = formatSize(item.file.size);
     info.append(name, size);
-
     const remove = document.createElement('button');
     remove.className = 'remove-file';
     remove.type = 'button';
@@ -69,10 +163,10 @@
     remove.setAttribute('aria-label', 'Supprimer ' + item.file.name);
     remove.addEventListener('click', () => {
       releaseFile(item);
-      files.splice(index, 1);
+      files = files.filter(entry => entry.id !== item.id);
       render();
+      persistWorkspace();
     });
-
     row.append(type, info, remove);
     return row;
   }
@@ -100,6 +194,7 @@
     select.addEventListener('change', () => {
       item.sceneId = select.value ? Number(select.value) : null;
       renderScenes();
+      persistWorkspace();
       notify(item.sceneId ? 'Page ajoutée à « ' + sceneName(item.sceneId) + ' ».' : 'Page retirée de sa scène.');
     });
     return select;
@@ -134,7 +229,6 @@
     open.rel = 'noopener noreferrer';
     open.textContent = 'Ouvrir le PDF dans un nouvel onglet ↗';
     header.append(name, open);
-
     const frame = document.createElement('iframe');
     frame.src = item.url;
     frame.title = 'Aperçu PDF : ' + item.file.name;
@@ -148,7 +242,6 @@
     if (!sceneList || !sceneEmpty) return;
     sceneList.replaceChildren();
     sceneEmpty.hidden = scenes.length > 0;
-
     scenes.forEach(scene => {
       const card = document.createElement('article');
       card.className = 'scene-card';
@@ -163,7 +256,6 @@
       count.textContent = members.length + ' page(s)';
       head.append(title, count);
       card.appendChild(head);
-
       if (members.length) {
         const thumbs = document.createElement('div');
         thumbs.className = 'scene-card-pages';
@@ -182,7 +274,6 @@
         empty.textContent = 'Aucune page affectée. Choisissez cette scène dans le menu sous une image.';
         card.appendChild(empty);
       }
-
       const actions = document.createElement('div');
       actions.className = 'scene-actions';
       const rename = document.createElement('button');
@@ -194,6 +285,7 @@
           scene.name = proposed.trim().slice(0, 60);
           renderScenes();
           render();
+          persistWorkspace();
         }
       });
       const remove = document.createElement('button');
@@ -205,6 +297,7 @@
         scenes = scenes.filter(entry => entry.id !== scene.id);
         renderScenes();
         render();
+        persistWorkspace();
         notify('Scène supprimée. Les images ont été conservées.');
       });
       actions.append(rename, remove);
@@ -217,14 +310,12 @@
     fileList.replaceChildren();
     imagePreviewGrid.replaceChildren();
     pdfPreviewList.replaceChildren();
-
     let totalBytes = 0;
     let imageTotal = 0;
     let pdfTotal = 0;
-
-    files.forEach((item, index) => {
+    files.forEach(item => {
       totalBytes += item.file.size;
-      fileList.appendChild(createFileRow(item, index));
+      fileList.appendChild(createFileRow(item));
       if (item.isPdf) {
         pdfTotal += 1;
         pdfPreviewList.appendChild(createPdfPreview(item));
@@ -233,7 +324,6 @@
         imagePreviewGrid.appendChild(createImagePreview(item));
       }
     });
-
     fileCount.textContent = String(files.length);
     pageCount.textContent = String(imageTotal);
     pdfCount.textContent = String(pdfTotal);
@@ -250,7 +340,6 @@
     let added = 0;
     let rejected = 0;
     let tooLarge = 0;
-
     Array.from(selected).forEach(file => {
       const pdf = isPdf(file);
       const image = file.type.startsWith('image/');
@@ -268,8 +357,8 @@
         item.file.lastModified === file.lastModified
       );
       if (duplicate) return;
-
       files.push({
+        id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random(),
         file,
         isPdf: pdf,
         sceneId: null,
@@ -277,10 +366,13 @@
       });
       added += 1;
     });
-
     render();
-    if (added) notify(added + ' fichier(s) ajouté(s). Vos aperçus sont prêts.');
-    else if (!rejected && !tooLarge) notify('Ces fichiers sont déjà dans la bibliothèque.');
+    if (added) {
+      persistWorkspace();
+      notify(added + ' fichier(s) ajouté(s) et sauvegarde en cours.');
+    } else if (!rejected && !tooLarge) {
+      notify('Ces fichiers sont déjà dans la bibliothèque.');
+    }
     if (rejected) notify(rejected + ' fichier(s) ignoré(s) : format non pris en charge.');
     if (tooLarge) notify(tooLarge + ' fichier(s) ignoré(s) : taille supérieure à 40 Mo.');
   }
@@ -296,18 +388,13 @@
       dropzone.classList.add('drag');
     });
   });
-
   ['dragleave', 'drop'].forEach(name => {
     dropzone.addEventListener(name, event => {
       event.preventDefault();
       dropzone.classList.remove('drag');
     });
   });
-
-  dropzone.addEventListener('drop', event => {
-    addFiles(Array.from(event.dataTransfer.files || []));
-  });
-
+  dropzone.addEventListener('drop', event => addFiles(Array.from(event.dataTransfer.files || [])));
   dropzone.addEventListener('keydown', event => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -322,19 +409,23 @@
     scenes.push({ id: nextSceneId++, name: proposed.trim().slice(0, 60) });
     renderScenes();
     render();
+    persistWorkspace();
     notify('Scène « ' + proposed.trim().slice(0, 60) + ' » créée.');
   });
 
   clearBtn.addEventListener('click', () => {
+    if (!window.confirm('Vider toute la bibliothèque et supprimer les scènes sauvegardées sur cet appareil ?')) return;
     files.forEach(releaseFile);
     files = [];
     scenes = [];
+    nextSceneId = 1;
     render();
-    notify('La bibliothèque de cette session a été vidée.');
+    persistWorkspace();
+    notify('La bibliothèque et les scènes ont été supprimées.');
   });
 
   document.getElementById('helpBtn').addEventListener('click', () => {
-    notify('Importez des images ou des PDF de 40 Mo maximum chacun. Les fichiers restent dans cette page et disparaissent à sa fermeture.');
+    notify('Les fichiers et scènes sont sauvegardés automatiquement sur cet appareil, dans ce navigateur. Ils ne sont pas encore envoyés dans le cloud.');
   });
 
   document.querySelectorAll('.nav-item').forEach(link => {
@@ -344,9 +435,28 @@
     });
   });
 
-  window.addEventListener('beforeunload', () => {
-    files.forEach(releaseFile);
-  });
+  window.addEventListener('beforeunload', () => files.forEach(releaseFile));
 
-  render();
+  async function initialize() {
+    render();
+    setStorageState('Connexion…', false);
+    try {
+      database = await openDatabase();
+      storageAvailable = true;
+      const saved = await readWorkspace();
+      restoreWorkspace(saved);
+      render();
+      setStorageState('Sauvegarde active', true);
+      if (saved && files.length) {
+        notify(files.length + ' fichier(s) et ' + scenes.length + ' scène(s) restauré(s).');
+      }
+    } catch (error) {
+      storageAvailable = false;
+      setStorageState('Indisponible', false);
+      console.error('MangaToAnime AI:', error);
+      notify('La sauvegarde automatique n’est pas disponible sur ce navigateur. Les fichiers resteront temporaires.');
+    }
+  }
+
+  initialize();
 })();
