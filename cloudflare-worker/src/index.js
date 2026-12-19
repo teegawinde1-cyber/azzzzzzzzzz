@@ -134,4 +134,81 @@ export default {
       }, 400));
     }
   }
+};      const url = new URL(request.url);
+      const route = url.pathname;
+
+      if (route === "/api/uploads" && request.method === "POST") {
+        const body = await request.json();
+        const size = Number(body.size);
+        const contentType = String(body.contentType || "").toLowerCase();
+        if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE_SIZE) {
+          return responseWithCors(json({ error: "Taille invalide. Maximum actuel : 200 Mo." }, 413));
+        }
+        if (!ALLOWED_TYPES.has(contentType)) {
+          return responseWithCors(json({ error: "Format de fichier non autorisé." }, 415));
+        }
+        const id = crypto.randomUUID();
+        const key = `sources/${id}/${safeFilename(body.filename)}`;
+        const upload = await env.MANGA_BUCKET.createMultipartUpload(key, {
+          httpMetadata: { contentType },
+          customMetadata: { originalName: safeFilename(body.filename), expectedSize: String(size) }
+        });
+        return responseWithCors(json({
+          key: upload.key,
+          uploadId: upload.uploadId,
+          partSize: MAX_PART_SIZE,
+          totalParts: Math.ceil(size / MAX_PART_SIZE)
+        }, 201));
+      }
+
+      const action = route.split("/").filter(Boolean)[2];
+      if (!["part", "complete", "abort"].includes(action)) {
+        return responseWithCors(json({ error: "Route inconnue." }, 404));
+      }
+      const key = url.searchParams.get("key") || "";
+      const uploadId = url.searchParams.get("uploadId");
+      if (!validKey(key)) return responseWithCors(json({ error: "Identifiant de fichier invalide." }, 400));
+      if (!uploadId) return responseWithCors(json({ error: "Identifiant de transfert manquant." }, 400));
+      const upload = env.MANGA_BUCKET.resumeMultipartUpload(key, uploadId);
+
+      if (action === "part" && request.method === "PUT") {
+        const partNumber = Number(url.searchParams.get("partNumber"));
+        const length = Number(request.headers.get("Content-Length") || 0);
+        if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+          return responseWithCors(json({ error: "Numéro de bloc invalide." }, 400));
+        }
+        if (!request.body || length < 1 || length > MAX_PART_SIZE) {
+          return responseWithCors(json({ error: "Bloc vide ou trop volumineux." }, 413));
+        }
+        const result = await upload.uploadPart(partNumber, request.body);
+        return responseWithCors(json({ partNumber: result.partNumber, etag: result.etag }));
+      }
+
+      if (action === "complete" && request.method === "POST") {
+        const body = await request.json();
+        if (!Array.isArray(body.parts) || body.parts.length < 1 || body.parts.length > 10000) {
+          return responseWithCors(json({ error: "Liste de blocs invalide." }, 400));
+        }
+        const ordered = [...body.parts].sort((a, b) => Number(a.partNumber) - Number(b.partNumber));
+        const contiguous = ordered.every((part, index) =>
+          Number(part.partNumber) === index + 1 && typeof part.etag === "string"
+        );
+        if (!contiguous) return responseWithCors(json({ error: "Les blocs sont incomplets ou invalides." }, 400));
+        const object = await upload.complete(ordered);
+        return responseWithCors(json({ key, etag: object.httpEtag, status: "uploaded" }));
+      }
+
+      if (action === "abort" && request.method === "DELETE") {
+        await upload.abort();
+        return responseWithCors(new Response(null, { status: 204 }));
+      }
+
+      return responseWithCors(json({ error: "Méthode non autorisée." }, 405));
+    } catch (error) {
+      return responseWithCors(json({
+        error: "Le transfert n'a pas pu être traité.",
+        detail: String(error && error.message || error).slice(0, 240)
+      }, 400));
+    }
+  }
 };
