@@ -1,0 +1,7 @@
+name = "mangatoanime-upload"
+main = "cloudflare-worker/src/index.js"
+compatibility_date = "2026-12-19"
+
+[[r2_buckets]]
+binding = "MANGA_BUCKET"
+bucket_name = "mangatoanime-sources"
