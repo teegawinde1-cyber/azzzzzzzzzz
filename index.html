@@ -20,7 +20,7 @@
       <a class="nav-item" href="#storyboard"><span>▦</span>Storyboard</a>
       <a class="nav-item" href="#workflow"><span>◈</span>Production</a>
     </nav>
-    <div class="sidebar-bottom"><div class="storage-card"><div class="storage-title"><span>Stockage local</span><b>Session</b></div><div class="progress"><i id="storageProgress"></i></div><small>Fichiers conservés dans cette page uniquement.</small></div><div class="profile"><div class="avatar">M</div><div><b>Mon espace</b><small>Version 0.2 — Import</small></div><span class="dots">•••</span></div></div>
+    <div class="sidebar-bottom"><div class="storage-card"><div class="storage-title"><span>Stockage local</span><b>Session</b></div><div class="progress"><i id="storageProgress"></i></div><small>Fichiers conservés dans cette page uniquement.</small></div><div class="profile"><div class="avatar">M</div><div><b>Mon espace</b><small>Version 0.3 — Scènes</small></div><span class="dots">•••</span></div></div>
   </aside>
   <main class="main" id="dashboard">
     <header class="topbar"><div class="crumb">Studio <span>/</span> Vue d’ensemble</div><div class="top-actions"><span class="status-dot"></span>Import local actif <button class="help-btn" id="helpBtn">Aide</button></div></header>
@@ -53,7 +53,12 @@
           </div>
         </div>
         <div class="panel storyboard" id="storyboard"><div class="panel-heading"><div><div class="eyebrow">APERÇU DU PROJET</div><h2>Storyboard</h2></div><span class="step-chip">Étape suivante</span></div>
-          <div class="storyboard-empty"><div class="storyboard-art"><span>▧</span><span>✦</span><span>▧</span></div><b>Organisez bientôt vos scènes</b><p>La gestion des scènes sera ajoutée à l’étape 2.</p></div>
+          <div class="scene-toolbar">
+            <p>Créez des scènes puis attribuez-y vos images. Les pages restent dans l’ordre de leur importation.</p>
+            <button class="primary-btn" id="addSceneBtn" type="button">+ Créer une scène</button>
+          </div>
+          <div id="sceneEmpty" class="scene-empty">Aucune scène pour le moment. Créez votre première scène pour commencer.</div>
+          <div id="sceneList" class="scene-list"></div>
         </div>
       </div>
     </section>
@@ -64,7 +69,7 @@
       <div id="pdfPreviewList" class="pdf-preview-list"></div>
       <p class="privacy-note">Confidentialité : les fichiers sont ouverts directement dans votre navigateur. Ils ne sont pas envoyés à un serveur. Ils ne sont pas encore sauvegardés après la fermeture ou l’actualisation de cette page.</p>
     </section>
-    <footer>MANGATOANIME AI <span>•</span> Étape 1 — Import et aperçu. Aucune génération IA ou export vidéo n’est encore activé.</footer>
+    <footer>MANGATOANIME AI <span>•</span> Étapes 1 et 2 — Import, aperçu et organisation des scènes. Aucune génération IA ou export vidéo n’est encore activée.</footer>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
