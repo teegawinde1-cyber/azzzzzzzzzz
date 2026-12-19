@@ -23,7 +23,7 @@
     <div class="sidebar-bottom"><div class="storage-card"><div class="storage-title"><span>Stockage local</span><b id="storageStatus">Connexion…</b></div><div class="progress"><i id="storageProgress"></i></div><small>Sauvegarde automatique sur cet appareil, dans ce navigateur.</small></div><div class="profile"><div class="avatar">M</div><div><b>Mon espace</b><small>Version 0.3 — Scènes</small></div><span class="dots">•••</span></div></div>
   </aside>
   <main class="main" id="dashboard">
-    <header class="topbar"><div class="crumb">Studio <span>/</span> Vue d’ensemble</div><div class="top-actions"><span class="status-dot"></span>Import local actif <button class="help-btn" id="helpBtn">Aide</button></div></header>
+    <header class="topbar"><div class="crumb">Studio <span>/</span> Vue d’ensemble</div><div class="top-actions"><span class="status-dot" id="cloudDot"></span><span id="cloudUserStatus">Cloud non connecté</span><button class="help-btn" id="cloudLoginBtn" type="button">Se connecter</button><button class="help-btn" id="helpBtn">Aide</button></div></header>
     <section class="welcome"><div><div class="eyebrow">VOTRE STUDIO CRÉATIF</div><h1>Donnez vie à vos histoires.</h1><p class="sub">Importez vos pages, vérifiez-les et préparez votre futur storyboard.</p></div><div class="hero-orb"><div class="orb-inner">✦</div></div></section>
     <section class="stats">
       <div class="stat-card"><div class="stat-icon purple">▤</div><div><small>Fichiers sélectionnés</small><strong id="fileCount">0</strong></div></div>
@@ -39,7 +39,7 @@
           <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf" multiple hidden>
           <small>Formats acceptés : PDF, PNG, JPG, WEBP, GIF</small>
         </div>
-        <div class="file-summary" id="fileSummary">Aucun fichier sélectionné</div>
+        <div class="file-summary" id="fileSummary">Aucun fichier sélectionné</div><div class="cloud-upload-row"><button class="primary-btn" id="cloudUploadBtn" type="button" disabled>Envoyer les fichiers vers le cloud</button><small id="cloudUploadStatus">Connectez-vous pour activer le stockage cloud privé.</small></div>
         <ul class="file-list" id="fileList"></ul>
         <button class="outline-btn wide" id="clearBtn" type="button" disabled>Vider la bibliothèque</button>
       </div>
@@ -72,7 +72,23 @@
     <footer>MANGATOANIME AI <span>•</span> Étapes 1 à 3 — Import, aperçu, scènes et sauvegarde locale. La génération IA et l’export vidéo ne sont pas encore activés.</footer>
   </main>
 </div>
+<div class="cloud-modal" id="cloudModal" hidden>
+  <div class="cloud-modal-card" role="dialog" aria-modal="true" aria-labelledby="cloudModalTitle">
+    <button class="cloud-modal-close" id="cloudModalClose" type="button" aria-label="Fermer">×</button>
+    <div class="eyebrow">ESPACE PRIVÉ</div><h2 id="cloudModalTitle">Connexion à votre studio</h2>
+    <p>Connectez-vous avec le compte créé dans Appwrite. Il n’y a pas d’inscription publique sur ce site.</p>
+    <form id="cloudLoginForm">
+      <label for="cloudEmail">Adresse e-mail</label><input id="cloudEmail" type="email" autocomplete="username" required>
+      <label for="cloudPassword">Mot de passe</label><input id="cloudPassword" type="password" autocomplete="current-password" required>
+      <button class="primary-btn" id="cloudSubmitBtn" type="submit">Se connecter</button>
+    </form>
+    <p class="cloud-modal-help">Si vous n’avez pas encore de compte, créez votre compte propriétaire depuis la console Appwrite, puis revenez ici.</p>
+    <button class="outline-btn" id="cloudLogoutBtn" type="button" hidden>Se déconnecter</button>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/appwrite@30.1.0"></script>
 <script src="app.js"></script>
+<script src="cloud.js"></script>
 </body>
 </html>
