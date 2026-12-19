@@ -14,9 +14,14 @@
   const pdfPreviewList = document.getElementById('pdfPreviewList');
   const emptyPreview = document.getElementById('emptyPreview');
   const previewCount = document.getElementById('previewCount');
+  const sceneList = document.getElementById('sceneList');
+  const sceneEmpty = document.getElementById('sceneEmpty');
+  const addSceneBtn = document.getElementById('addSceneBtn');
 
   // Les URL temporaires ne vivent que pendant cette session de navigateur.
   let files = [];
+  let scenes = [];
+  let nextSceneId = 1;
   let toastTimer = null;
   const MAX_FILE_SIZE = 40 * 1024 * 1024;
 
@@ -72,6 +77,34 @@
     return row;
   }
 
+  function sceneName(sceneId) {
+    const scene = scenes.find(entry => entry.id === sceneId);
+    return scene ? scene.name : '';
+  }
+
+  function createSceneSelect(item) {
+    const select = document.createElement('select');
+    select.className = 'preview-assign';
+    select.setAttribute('aria-label', 'Affecter ' + item.file.name + ' à une scène');
+    const unassigned = document.createElement('option');
+    unassigned.value = '';
+    unassigned.textContent = 'Sans scène';
+    select.appendChild(unassigned);
+    scenes.forEach(scene => {
+      const option = document.createElement('option');
+      option.value = String(scene.id);
+      option.textContent = scene.name;
+      select.appendChild(option);
+    });
+    select.value = item.sceneId ? String(item.sceneId) : '';
+    select.addEventListener('change', () => {
+      item.sceneId = select.value ? Number(select.value) : null;
+      renderScenes();
+      notify(item.sceneId ? 'Page ajoutée à « ' + sceneName(item.sceneId) + ' ».' : 'Page retirée de sa scène.');
+    });
+    return select;
+  }
+
   function createImagePreview(item) {
     const figure = document.createElement('figure');
     figure.className = 'preview-card';
@@ -84,7 +117,7 @@
     const detail = document.createElement('small');
     detail.textContent = formatSize(item.file.size);
     caption.appendChild(detail);
-    figure.append(img, caption);
+    figure.append(img, caption, createSceneSelect(item));
     return figure;
   }
 
@@ -109,6 +142,75 @@
     frame.setAttribute('allow', 'fullscreen');
     section.append(header, frame);
     return section;
+  }
+
+  function renderScenes() {
+    if (!sceneList || !sceneEmpty) return;
+    sceneList.replaceChildren();
+    sceneEmpty.hidden = scenes.length > 0;
+
+    scenes.forEach(scene => {
+      const card = document.createElement('article');
+      card.className = 'scene-card';
+      const head = document.createElement('div');
+      head.className = 'scene-card-head';
+      const title = document.createElement('div');
+      title.className = 'scene-card-title';
+      title.textContent = scene.name;
+      const members = files.filter(item => !item.isPdf && item.sceneId === scene.id);
+      const count = document.createElement('span');
+      count.className = 'scene-card-count';
+      count.textContent = members.length + ' page(s)';
+      head.append(title, count);
+      card.appendChild(head);
+
+      if (members.length) {
+        const thumbs = document.createElement('div');
+        thumbs.className = 'scene-card-pages';
+        members.forEach(item => {
+          const thumb = document.createElement('img');
+          thumb.className = 'scene-page-thumb';
+          thumb.src = item.url;
+          thumb.alt = item.file.name;
+          thumb.title = item.file.name;
+          thumbs.appendChild(thumb);
+        });
+        card.appendChild(thumbs);
+      } else {
+        const empty = document.createElement('div');
+        empty.className = 'scene-empty';
+        empty.textContent = 'Aucune page affectée. Choisissez cette scène dans le menu sous une image.';
+        card.appendChild(empty);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'scene-actions';
+      const rename = document.createElement('button');
+      rename.type = 'button';
+      rename.textContent = 'Renommer';
+      rename.addEventListener('click', () => {
+        const proposed = window.prompt('Nouveau nom de la scène :', scene.name);
+        if (proposed && proposed.trim()) {
+          scene.name = proposed.trim().slice(0, 60);
+          renderScenes();
+          render();
+        }
+      });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = 'Supprimer';
+      remove.addEventListener('click', () => {
+        if (!window.confirm('Supprimer « ' + scene.name + ' » ? Les images resteront dans la bibliothèque.')) return;
+        files.forEach(item => { if (item.sceneId === scene.id) item.sceneId = null; });
+        scenes = scenes.filter(entry => entry.id !== scene.id);
+        renderScenes();
+        render();
+        notify('Scène supprimée. Les images ont été conservées.');
+      });
+      actions.append(rename, remove);
+      card.appendChild(actions);
+      sceneList.appendChild(card);
+    });
   }
 
   function render() {
@@ -141,6 +243,7 @@
     previewCount.textContent = imageTotal + ' image(s) · ' + pdfTotal + ' PDF';
     emptyPreview.hidden = files.length > 0;
     clearBtn.disabled = files.length === 0;
+    renderScenes();
   }
 
   function addFiles(selected) {
@@ -169,6 +272,7 @@
       files.push({
         file,
         isPdf: pdf,
+        sceneId: null,
         url: URL.createObjectURL(file)
       });
       added += 1;
@@ -211,9 +315,20 @@
     }
   });
 
+  addSceneBtn.addEventListener('click', () => {
+    const defaultName = 'Scène ' + (scenes.length + 1);
+    const proposed = window.prompt('Donnez un nom à cette scène :', defaultName);
+    if (!proposed || !proposed.trim()) return;
+    scenes.push({ id: nextSceneId++, name: proposed.trim().slice(0, 60) });
+    renderScenes();
+    render();
+    notify('Scène « ' + proposed.trim().slice(0, 60) + ' » créée.');
+  });
+
   clearBtn.addEventListener('click', () => {
     files.forEach(releaseFile);
     files = [];
+    scenes = [];
     render();
     notify('La bibliothèque de cette session a été vidée.');
   });
