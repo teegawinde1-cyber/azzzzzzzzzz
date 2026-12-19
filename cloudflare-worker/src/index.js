@@ -96,11 +96,12 @@ export default {
 
       if (parts[3] === "parts" && parts.length === 5 && request.method === "PUT") {
         const partNumber = Number(parts[4]);
-        const length = Number(request.headers.get("Content-Length") || 0);
+        const lengthHeader = request.headers.get("Content-Length");
+        const length = lengthHeader === null ? null : Number(lengthHeader);
         if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
           return responseWithCors(json({ error: "Numéro de bloc invalide." }, 400));
         }
-        if (!request.body || length < 1 || length > MAX_PART_SIZE) {
+        if (!request.body || (length !== null && (!Number.isFinite(length) || length < 1 || length > MAX_PART_SIZE))) {
           return responseWithCors(json({ error: "Bloc vide ou trop volumineux." }, 413));
         }
         const result = await upload.uploadPart(partNumber, request.body);
