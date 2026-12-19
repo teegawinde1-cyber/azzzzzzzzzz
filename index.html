@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Studio personnel de préparation de mangas pour l'animation.">
   <title>MangaToAnime AI — Studio</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -15,19 +16,55 @@
     <nav>
       <a class="nav-item active" href="#dashboard"><span>⌂</span>Vue d’ensemble</a>
       <a class="nav-item" href="#library"><span>▤</span>Bibliothèque</a>
+      <a class="nav-item" href="#previews"><span>▧</span>Aperçu des pages</a>
       <a class="nav-item" href="#storyboard"><span>▦</span>Storyboard</a>
       <a class="nav-item" href="#workflow"><span>◈</span>Production</a>
     </nav>
-    <div class="sidebar-bottom"><div class="storage-card"><div class="storage-title"><span>Stockage local</span><b>Prototype</b></div><div class="progress"><i></i></div><small>Les fichiers restent dans votre navigateur.</small></div><div class="profile"><div class="avatar">M</div><div><b>Mon espace</b><small>Version prototype 0.1</small></div><span class="dots">•••</span></div></div>
+    <div class="sidebar-bottom"><div class="storage-card"><div class="storage-title"><span>Stockage local</span><b>Session</b></div><div class="progress"><i id="storageProgress"></i></div><small>Fichiers conservés dans cette page uniquement.</small></div><div class="profile"><div class="avatar">M</div><div><b>Mon espace</b><small>Version 0.2 — Import</small></div><span class="dots">•••</span></div></div>
   </aside>
   <main class="main" id="dashboard">
-    <header class="topbar"><div class="crumb">Studio <span>/</span> Vue d’ensemble</div><div class="top-actions"><span class="status-dot"></span>Prototype local <button class="help-btn" id="helpBtn">Aide</button></div></header>
-    <section class="welcome"><div><div class="eyebrow">VOTRE STUDIO CRÉATIF</div><h1>Donnez vie à vos histoires.</h1><p class="sub">Préparez vos pages, organisez vos scènes et construisez votre projet d’animation.</p></div><div class="hero-orb"><div class="orb-inner">✦</div></div></section>
-    <section class="stats"><div class="stat-card"><div class="stat-icon purple">▤</div><div><small>Fichiers sélectionnés</small><strong id="fileCount">0</strong></div></div><div class="stat-card"><div class="stat-icon blue">▦</div><div><small>Pages importées</small><strong id="pageCount">0</strong></div></div><div class="stat-card"><div class="stat-icon pink">◷</div><div><small>Durée cible</small><strong>20–25 min</strong></div></div></section>
-    <section class="workspace-grid" id="library"><div class="panel import-panel"><div class="panel-heading"><div><div class="eyebrow">ÉTAPE 01</div><h2>Importer vos pages</h2><p>Ajoutez des images ou un document PDF.</p></div><span class="step-chip">Bibliothèque</span></div><div class="dropzone" id="dropzone"><div class="upload-icon">↑</div><h3>Déposez vos fichiers ici</h3><p>ou sélectionnez-les depuis votre appareil</p><label class="primary-btn" for="fileInput">Choisir des fichiers</label><input id="fileInput" type="file" accept="image/*,.pdf,application/pdf" multiple hidden><small>Formats acceptés : PDF, PNG, JPG, WEBP</small></div><div class="file-summary" id="fileSummary">Aucun fichier sélectionné</div><ul class="file-list" id="fileList"></ul><button class="outline-btn wide" id="analyzeBtn">Préparer les pages <span>→</span></button></div>
-    <div class="right-column"><div class="panel" id="workflow"><div class="panel-heading"><div><div class="eyebrow">VOTRE PARCOURS</div><h2>Étapes de production</h2></div></div><div class="workflow-list"><div class="workflow-item"><span class="workflow-number">01</span><div><b>Importer les pages</b><small>PDF et images de votre projet</small></div><span class="workflow-state">À faire</span></div><div class="workflow-item"><span class="workflow-number">02</span><div><b>Analyser les scènes</b><small>Cases, dialogues et personnages</small></div><span class="workflow-state">À venir</span></div><div class="workflow-item"><span class="workflow-number">03</span><div><b>Préparer l’animation</b><small>Plans, mouvements et voix</small></div><span class="workflow-state">À venir</span></div><div class="workflow-item"><span class="workflow-number">04</span><div><b>Assembler l’épisode</b><small>Montage et export MP4</small></div><span class="workflow-state">À venir</span></div></div></div>
-      <div class="panel storyboard" id="storyboard"><div class="panel-heading"><div><div class="eyebrow">APERÇU DU PROJET</div><h2>Storyboard</h2></div><span class="step-chip">En attente</span></div><div class="storyboard-empty"><div class="storyboard-art"><span>▧</span><span>✦</span><span>▧</span></div><b>Votre histoire commence ici</b><p>Importez des pages pour préparer vos premières scènes.</p></div></div></div></section>
-    <footer> MANGATOANIME AI <span>•</span> Prototype de préparation — aucune génération IA ou export vidéo n’est encore activé.</footer>
+    <header class="topbar"><div class="crumb">Studio <span>/</span> Vue d’ensemble</div><div class="top-actions"><span class="status-dot"></span>Import local actif <button class="help-btn" id="helpBtn">Aide</button></div></header>
+    <section class="welcome"><div><div class="eyebrow">VOTRE STUDIO CRÉATIF</div><h1>Donnez vie à vos histoires.</h1><p class="sub">Importez vos pages, vérifiez-les et préparez votre futur storyboard.</p></div><div class="hero-orb"><div class="orb-inner">✦</div></div></section>
+    <section class="stats">
+      <div class="stat-card"><div class="stat-icon purple">▤</div><div><small>Fichiers sélectionnés</small><strong id="fileCount">0</strong></div></div>
+      <div class="stat-card"><div class="stat-icon blue">▦</div><div><small>Images importées</small><strong id="pageCount">0</strong></div></div>
+      <div class="stat-card"><div class="stat-icon pink">◷</div><div><small>PDF importés</small><strong id="pdfCount">0</strong></div></div>
+    </section>
+    <section class="workspace-grid" id="library">
+      <div class="panel import-panel">
+        <div class="panel-heading"><div><div class="eyebrow">ÉTAPE 01</div><h2>Importer vos pages</h2><p>Ajoutez des images ou un document PDF.</p></div><span class="step-chip">Bibliothèque</span></div>
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Zone pour déposer des images et PDF">
+          <div class="upload-icon">↑</div><h3>Déposez vos fichiers ici</h3><p>ou sélectionnez-les depuis votre appareil</p>
+          <label class="primary-btn" for="fileInput">Choisir des fichiers</label>
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf" multiple hidden>
+          <small>Formats acceptés : PDF, PNG, JPG, WEBP, GIF</small>
+        </div>
+        <div class="file-summary" id="fileSummary">Aucun fichier sélectionné</div>
+        <ul class="file-list" id="fileList"></ul>
+        <button class="outline-btn wide" id="clearBtn" type="button" disabled>Vider la bibliothèque</button>
+      </div>
+      <div class="right-column">
+        <div class="panel" id="workflow"><div class="panel-heading"><div><div class="eyebrow">VOTRE PARCOURS</div><h2>Étapes de production</h2></div></div>
+          <div class="workflow-list">
+            <div class="workflow-item"><span class="workflow-number">01</span><div><b>Importer les pages</b><small>PDF et images de votre projet</small></div><span class="workflow-state state-done">Actif</span></div>
+            <div class="workflow-item"><span class="workflow-number">02</span><div><b>Organiser les scènes</b><small>Préparation du storyboard</small></div><span class="workflow-state">À venir</span></div>
+            <div class="workflow-item"><span class="workflow-number">03</span><div><b>Préparer l’animation</b><small>Plans, mouvements et voix</small></div><span class="workflow-state">À venir</span></div>
+            <div class="workflow-item"><span class="workflow-number">04</span><div><b>Assembler l’épisode</b><small>Montage et export MP4</small></div><span class="workflow-state">À venir</span></div>
+          </div>
+        </div>
+        <div class="panel storyboard" id="storyboard"><div class="panel-heading"><div><div class="eyebrow">APERÇU DU PROJET</div><h2>Storyboard</h2></div><span class="step-chip">Étape suivante</span></div>
+          <div class="storyboard-empty"><div class="storyboard-art"><span>▧</span><span>✦</span><span>▧</span></div><b>Organisez bientôt vos scènes</b><p>La gestion des scènes sera ajoutée à l’étape 2.</p></div>
+        </div>
+      </div>
+    </section>
+    <section class="panel previews-panel" id="previews">
+      <div class="panel-heading"><div><div class="eyebrow">VÉRIFICATION</div><h2>Aperçu de vos pages</h2><p>Les images s’affichent en miniature. Les PDF peuvent être consultés ci-dessous.</p></div><span class="step-chip" id="previewCount">0 aperçu</span></div>
+      <div id="emptyPreview" class="preview-empty">Vos pages apparaîtront ici après l’importation.</div>
+      <div id="imagePreviewGrid" class="image-preview-grid"></div>
+      <div id="pdfPreviewList" class="pdf-preview-list"></div>
+      <p class="privacy-note">Confidentialité : les fichiers sont ouverts directement dans votre navigateur. Ils ne sont pas envoyés à un serveur. Ils ne sont pas encore sauvegardés après la fermeture ou l’actualisation de cette page.</p>
+    </section>
+    <footer>MANGATOANIME AI <span>•</span> Étape 1 — Import et aperçu. Aucune génération IA ou export vidéo n’est encore activé.</footer>
   </main>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
