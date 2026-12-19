@@ -1,0 +1,28 @@
+{
+  "name": "MangaToAnime AI - environnement cloud léger",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "forwardPorts": [5173, 8000],
+  "portsAttributes": {
+    "5173": {
+      "label": "Aperçu du studio",
+      "onAutoForward": "openBrowser"
+    },
+    "8000": {
+      "label": "Serveur web statique",
+      "onAutoForward": "openBrowser"
+    }
+  },
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "editor.minimap.enabled": false,
+        "editor.wordWrap": "on",
+        "files.autoSave": "afterDelay",
+        "workbench.startupEditor": "none"
+      },
+      "extensions": [
+        "esbenp.prettier-vscode"
+      ]
+    }
+  }
+}
