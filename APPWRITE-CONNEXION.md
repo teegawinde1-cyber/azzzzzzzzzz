@@ -29,16 +29,15 @@ Pour accepter le manga de 84 Mo sans changer d'offre, il faut développer un dé
 
 ## Domaine web
 
-Avant les essais depuis le site publié, ajouter le domaine exact du site dans Appwrite > Project > Platforms > Add platform > Web. L'URL de production n'a pas encore été confirmée : ne pas inventer de domaine ni ajouter une origine approximative.
+Le domaine GitHub Pages est enregistré comme plateforme Web dans Appwrite : `teegawinde1-cyber.github.io`. Une plateforme `localhost` est également présente pour les essais locaux.
 
 ## À faire
 
-1. Confirmer l'URL réelle du site publié et l'ajouter comme plateforme Web.
-2. Créer l'écran de connexion privé (sans inscription publique).
-3. Connecter le SDK Web Appwrite avec l'endpoint et le Project ID ci-dessus.
-4. Tester une connexion et un petit téléversement.
-5. Ajouter ensuite la gestion des gros mangas (84 Mo) avec fractionnement réel.
-6. Ajouter une liste des fichiers cloud et la déconnexion.
+1. L'écran de connexion privé et le téléversement vers le bucket sont intégrés au site (fichiers `cloud.js`, `index.html`, `app.js`).
+2. Créer le compte propriétaire depuis Appwrite Console > Auth > Users, puis se connecter sur le site. Le site ne propose aucun formulaire d'inscription.
+3. Tester la connexion et un petit téléversement depuis le site publié.
+4. Ajouter ensuite la gestion des gros mangas (84 Mo) avec fractionnement réel.
+5. Ajouter une bibliothèque cloud permettant de parcourir et télécharger les fichiers déjà envoyés.
 
 Documentation SDK :
 https://appwrite.io/docs/references/cloud/client-web/storage
