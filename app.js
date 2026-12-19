@@ -86,6 +86,7 @@
         lastModified: item.file.lastModified,
         isPdf: item.isPdf,
         sceneId: item.sceneId,
+        cloudFileId: item.cloudFileId || null,
         blob: item.file
       })),
       scenes: scenes.map(scene => ({ id: scene.id, name: scene.name })),
@@ -124,6 +125,7 @@
         file: restoredFile,
         isPdf: Boolean(item.isPdf),
         sceneId: item.sceneId || null,
+        cloudFileId: item.cloudFileId || null,
         url: URL.createObjectURL(restoredFile)
       };
     });
@@ -457,6 +459,18 @@
       notify('La sauvegarde automatique n’est pas disponible sur ce navigateur. Les fichiers resteront temporaires.');
     }
   }
+
+  window.MangaWorkspace = {
+    getFiles: () => files,
+    markUploaded: (localId, cloudFileId) => {
+      const item = files.find(entry => entry.id === localId);
+      if (item) {
+        item.cloudFileId = cloudFileId;
+        persistWorkspace();
+        render();
+      }
+    }
+  };
 
   initialize();
 })();
