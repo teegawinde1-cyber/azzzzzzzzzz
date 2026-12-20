@@ -83,3 +83,8 @@
 .cloud-file-info small{display:block;font-size:9px;color:#8796af;margin-top:4px}
 .cloud-download{white-space:nowrap;text-decoration:none;font-size:9px}
 @media(max-width:650px){.cloud-library-heading{align-items:stretch;flex-direction:column}.cloud-library-heading .outline-btn{width:100%}.cloud-file-row{align-items:flex-start;flex-direction:column}.cloud-download{width:100%;text-align:center}}
+
+.cloud-manga-card{border-color:#51477d;background:linear-gradient(110deg,#191a35,#111a2d)}
+.cloud-manga-card .cloud-file-info small:last-child{color:#9eadd0}
+.cloud-manga-card .cloud-download{background:#29234b;color:#d8d0ff;border-color:#51477d;cursor:pointer}
+.cloud-manga-card .cloud-download:disabled{opacity:.5;cursor:wait}
