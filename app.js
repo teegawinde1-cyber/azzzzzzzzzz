@@ -27,7 +27,7 @@
   let database = null;
   let saveQueue = Promise.resolve();
   let storageAvailable = false;
-  const MAX_FILE_SIZE = 40 * 1024 * 1024;
+  const MAX_FILE_SIZE = 150 * 1024 * 1024;
   const DATABASE_NAME = 'MangaToAnimeAI';
   const DATABASE_VERSION = 1;
 
@@ -376,7 +376,7 @@
       notify('Ces fichiers sont déjà dans la bibliothèque.');
     }
     if (rejected) notify(rejected + ' fichier(s) ignoré(s) : format non pris en charge.');
-    if (tooLarge) notify(tooLarge + ' fichier(s) ignoré(s) : taille supérieure à 40 Mo.');
+    if (tooLarge) notify(tooLarge + ' fichier(s) ignoré(s) : taille supérieure à 150 Mo.');
   }
 
   input.addEventListener('change', event => {
