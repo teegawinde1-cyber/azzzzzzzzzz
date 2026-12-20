@@ -378,6 +378,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     updateUI();
     let sent = 0;
     let failed = 0;
+    let firstFailure = '';
     for (const item of pending) {
       uploadStatus.textContent = 'Envoi de ' + (sent + failed + 1) + '/' + pending.length + ' : ' + item.file.name;
       try {
@@ -387,15 +388,17 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       } catch (error) {
         failed += 1;
         console.error('MangaToAnime AI cloud upload:', error);
-        uploadStatus.textContent = 'Échec pour ' + item.file.name + ' : ' + friendlyError(error);
+        const detail = friendlyError(error);
+        if (!firstFailure) firstFailure = item.file.name + ' : ' + detail;
+        uploadStatus.textContent = 'Échec pour ' + item.file.name + ' : ' + detail;
         if (error && (error.code === 401 || error.code === 403)) break;
       }
     }
     busy = false;
     updateUI();
-    uploadStatus.textContent = sent + ' fichier(s) envoyé(s)' + (failed ? ' · ' + failed + ' échec(s)' : '') + '.';
+    uploadStatus.textContent = sent + ' fichier(s) envoyé(s)' + (failed ? ' · ' + failed + ' échec(s). Détail : ' + firstFailure : '') + '.';
     await refreshCloudLibrary();
-    message(failed ? 'Certains fichiers n’ont pas pu être envoyés.' : 'Envoi terminé : ' + sent + ' fichier(s) dans votre cloud privé.');
+    message(failed ? 'Échec du transfert : ' + firstFailure : 'Envoi terminé : ' + sent + ' fichier(s) dans votre cloud privé.');
   });
 
   window.addEventListener('mta-library-updated', updateUI);
