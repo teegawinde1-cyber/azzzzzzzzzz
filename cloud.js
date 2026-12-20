@@ -312,6 +312,67 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     }
   }
 
+  async function analyzeMangaStructure(manifest, button, statusLine) {
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    const report = {
+      format: 'mangatoanime-page-analysis-v1',
+      manga: manifest.originalName || 'Manga',
+      analyzedAt: new Date().toISOString(),
+      totalPages: manifest.pageCount,
+      segments: manifest.partCount,
+      pages: []
+    };
+    try {
+      const { PDFDocument } = await import('https://esm.sh/pdf-lib@1.17.1');
+      const orderedParts = manifest.parts.slice().sort((a, b) => a.part - b.part);
+      let pageNumber = 0;
+      for (let i = 0; i < orderedParts.length; i++) {
+        const part = orderedParts[i];
+        statusLine.textContent = 'Analyse technique : segment ' + (i + 1) + '/' + orderedParts.length + '…';
+        const bytes = await downloadCloudBytes(part.fileId);
+        const pdf = await PDFDocument.load(bytes);
+        for (const page of pdf.getPages()) {
+          pageNumber += 1;
+          const size = page.getSize();
+          const width = Math.round(size.width * 100) / 100;
+          const height = Math.round(size.height * 100) / 100;
+          report.pages.push({
+            page: pageNumber,
+            widthPt: width,
+            heightPt: height,
+            orientation: Math.abs(width - height) < 2 ? 'square' : (width > height ? 'landscape' : 'portrait'),
+            aspectRatio: Math.round((width / height) * 1000) / 1000
+          });
+        }
+      }
+      if (pageNumber !== manifest.pageCount) {
+        throw new Error('Le rapport a trouvé ' + pageNumber + ' pages au lieu de ' + manifest.pageCount + '.');
+      }
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const base = (manifest.originalName || 'manga').replace(/\.pdf$/i, '').replace(/[^a-z0-9_-]+/gi, '_');
+      link.href = url;
+      link.download = base + '-analyse-pages.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      const landscape = report.pages.filter(page => page.orientation === 'landscape').length;
+      const portrait = report.pages.filter(page => page.orientation === 'portrait').length;
+      statusLine.textContent = 'Analyse terminée : ' + pageNumber + ' pages inventoriées (' + portrait + ' portrait, ' + landscape + ' paysage). Rapport téléchargé.';
+      message('Analyse technique terminée : rapport de ' + pageNumber + ' pages téléchargé.');
+    } catch (error) {
+      console.error('MangaToAnime AI structure analysis:', error);
+      statusLine.textContent = 'Analyse impossible : ' + friendlyError(error);
+      message('Analyse impossible : ' + friendlyError(error));
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
   async function rebuildManga(manifest, button, statusLine) {
     button.disabled = true;
     const originalLabel = button.textContent;
@@ -380,20 +441,27 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       verify.className = 'outline-btn cloud-download';
       verify.textContent = 'Vérifier les pages';
       verify.disabled = true;
+      const analyze = document.createElement('button');
+      analyze.type = 'button';
+      analyze.className = 'outline-btn cloud-download';
+      analyze.textContent = 'Analyser les pages';
+      analyze.disabled = true;
       const rebuild = document.createElement('button');
       rebuild.type = 'button';
       rebuild.className = 'outline-btn cloud-download';
       rebuild.textContent = 'Reconstituer le manga';
       rebuild.disabled = true;
-      actions.append(verify, rebuild);
+      actions.append(verify, analyze, rebuild);
       card.append(info, actions);
       cloudFileList.append(card);
       readMangaManifest(indexFile).then(manifest => {
         meta.textContent = manifest.pageCount + ' pages · ' + manifest.partCount + ' segments · ' + formatBytes(manifest.originalSize);
         state.textContent = 'Index vérifié. Les segments sont présents dans le cloud.';
         verify.disabled = false;
+        analyze.disabled = false;
         rebuild.disabled = false;
         verify.addEventListener('click', () => verifyMangaPages(manifest, verify, state));
+        analyze.addEventListener('click', () => analyzeMangaStructure(manifest, analyze, state));
         rebuild.addEventListener('click', () => rebuildManga(manifest, rebuild, state));
       }).catch(error => {
         console.error('MangaToAnime AI index:', error);
