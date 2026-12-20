@@ -21,6 +21,9 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
   const status = el('cloudUserStatus');
   const dot = el('cloudDot');
   const uploadStatus = el('cloudUploadStatus');
+  const cloudLibraryStatus = el('cloudLibraryStatus');
+  const cloudFileList = el('cloudFileList');
+  const cloudRefreshButton = el('cloudRefreshBtn');
 
   let account = null;
   let storage = null;
@@ -56,6 +59,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     logoutButton.hidden = !currentUser;
     const hasFiles = Boolean(window.MangaWorkspace && window.MangaWorkspace.getFiles().length);
     uploadButton.disabled = !ready || !currentUser || !hasFiles || busy;
+    if (cloudRefreshButton) cloudRefreshButton.disabled = !ready || !currentUser || busy;
   }
   function friendlyError(error) {
     const raw = error && error.message ? error.message : 'Une erreur inconnue est survenue.';
@@ -116,6 +120,59 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     message('Défi MFA créé. Si le facteur e-mail est autorisé, Appwrite envoie le code à votre adresse vérifiée.');
   }
 
+
+  function formatBytes(bytes) {
+    if (!Number.isFinite(bytes)) return 'Taille inconnue';
+    if (bytes < 1024) return bytes + ' octets';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' Ko';
+    return (bytes / (1024 * 1024)).toFixed(2) + ' Mo';
+  }
+
+  function renderCloudFiles(files) {
+    if (!cloudFileList || !cloudLibraryStatus) return;
+    cloudFileList.replaceChildren();
+    if (!files.length) {
+      cloudLibraryStatus.textContent = 'Votre bibliothèque cloud est vide. Envoyez un premier manga pour le retrouver ici.';
+      return;
+    }
+    cloudLibraryStatus.textContent = files.length + ' fichier(s) dans votre espace cloud privé.';
+    for (const file of files) {
+      const row = document.createElement('article');
+      row.className = 'cloud-file-row';
+      const info = document.createElement('div');
+      info.className = 'cloud-file-info';
+      const name = document.createElement('strong');
+      name.textContent = file.name || 'Fichier sans nom';
+      const meta = document.createElement('small');
+      const date = file.$createdAt ? new Date(file.$createdAt).toLocaleString('fr-FR') : 'Date inconnue';
+      meta.textContent = formatBytes(file.sizeOriginal) + ' · ' + date;
+      info.append(name, meta);
+      const download = document.createElement('a');
+      download.className = 'outline-btn cloud-download';
+      download.textContent = 'Télécharger';
+      download.href = storage.getFileDownload({ bucketId: BUCKET_ID, fileId: file.$id });
+      download.setAttribute('download', file.name || 'manga');
+      download.rel = 'noopener';
+      row.append(info, download);
+      cloudFileList.append(row);
+    }
+  }
+
+  async function refreshCloudLibrary() {
+    if (!storage || !currentUser || busy) return;
+    cloudLibraryStatus.textContent = 'Chargement de votre bibliothèque cloud…';
+    if (cloudRefreshButton) cloudRefreshButton.disabled = true;
+    try {
+      const result = await storage.listFiles({ bucketId: BUCKET_ID, total: true });
+      renderCloudFiles(result.files || []);
+    } catch (error) {
+      console.error('MangaToAnime AI cloud library:', error);
+      cloudLibraryStatus.textContent = 'Impossible de charger les fichiers : ' + friendlyError(error);
+    } finally {
+      if (cloudRefreshButton) cloudRefreshButton.disabled = false;
+    }
+  }
+
   async function initialize() {
     try {
       const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
@@ -130,6 +187,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       }
       ready = true;
       updateUI();
+      if (currentUser) await refreshCloudLibrary();
     } catch (error) {
       console.error('MangaToAnime AI Appwrite initialization:', error);
       status.textContent = 'Erreur de chargement';
@@ -138,6 +196,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     }
   }
 
+  if (cloudRefreshButton) cloudRefreshButton.addEventListener('click', refreshCloudLibrary);
   loginButton.addEventListener('click', showModal);
   closeButton.addEventListener('click', hideModal);
   modal.addEventListener('click', event => { if (event.target === modal) hideModal(); });
@@ -164,6 +223,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       uploadStatus.textContent = 'Connecté : votre espace cloud privé est prêt.';
       updateUI();
       message('Connexion réussie. Votre studio est relié à Appwrite.');
+      await refreshCloudLibrary();
     } catch (error) {
       console.error('MangaToAnime AI login:', error);
       if (error && (error.type === 'user_more_factors_required' || error.code === 401 && /more factors/i.test(error.message || ''))) {
@@ -192,6 +252,8 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       currentUser = null;
       hideModal();
       uploadStatus.textContent = 'Vous êtes déconnecté. Les fichiers locaux restent sur cet appareil.';
+      if (cloudFileList) cloudFileList.replaceChildren();
+      if (cloudLibraryStatus) cloudLibraryStatus.textContent = 'Connectez-vous pour afficher vos fichiers cloud.';
       updateUI();
       message('Déconnexion effectuée.');
     } catch (error) {
@@ -241,6 +303,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     busy = false;
     updateUI();
     uploadStatus.textContent = sent + ' fichier(s) envoyé(s)' + (failed ? ' · ' + failed + ' échec(s)' : '') + '.';
+    await refreshCloudLibrary();
     message(failed ? 'Certains fichiers n’ont pas pu être envoyés.' : 'Envoi terminé : ' + sent + ' fichier(s) dans votre cloud privé.');
   });
 
