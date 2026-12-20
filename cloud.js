@@ -2,6 +2,7 @@ import { Client } from 'https://sdk.appwrite.io/web/30.1.0/client.js';
 import { Account } from 'https://sdk.appwrite.io/web/30.1.0/account.js';
 import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
 import { Functions } from 'https://sdk.appwrite.io/web/30.1.0/functions.js';
+import { createMangaOrchestrators } from './orchestrators.js';
 
 (() => {
   'use strict';
@@ -29,6 +30,7 @@ import { Functions } from 'https://sdk.appwrite.io/web/30.1.0/functions.js';
   let account = null;
   let storage = null;
   let functions = null;
+  let orchestrator = null;
   let currentUser = null;
   let busy = false;
   let ready = false;
@@ -416,25 +418,14 @@ import { Functions } from 'https://sdk.appwrite.io/web/30.1.0/functions.js';
       if (!imageBase64 || imageBase64.length > 12 * 1024 * 1024) {
         throw new Error('L’image préparée est trop volumineuse. Réessayez avec une page moins détaillée.');
       }
-      statusLine.textContent = 'Envoi de la page ' + pageNumber + ' au moteur d’analyse…';
-      const execution = await functions.createExecution({
-        functionId: 'mta-page-analyzer',
-        body: JSON.stringify({ image_base64: imageBase64 }),
-        async: false
-      });
-      if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300) {
-        let detail = execution.responseBody || 'Erreur du service d’analyse.';
-        try { detail = JSON.parse(detail).error || detail; } catch (_) {}
-        throw new Error(detail);
-      }
-      const result = typeof execution.responseBody === 'string'
-        ? JSON.parse(execution.responseBody)
-        : execution.responseBody;
-      if (!result || !result.success) throw new Error((result && result.error) || 'Résultat d’analyse invalide.');
+      statusLine.textContent = 'L’orchestrateur principal transmet la page au département Vision…';
+      if (!orchestrator) throw new Error('L’orchestrateur central n’est pas initialisé.');
+      const dispatch = await orchestrator.dispatch('vision', 'analyze-page', { pageNumber, imageBase64 });
+      const result = dispatch.result;
       const panels = Array.isArray(result.panels) ? result.panels : [];
-      statusLine.textContent = 'Page ' + pageNumber + ' analysée : ' + panels.length + ' cadre(s) candidat(s) détecté(s). Vérification humaine nécessaire.';
-      message('Analyse terminée : ' + panels.length + ' cadre(s) candidat(s) sur la page ' + pageNumber + '.');
-      console.info('MangaToAnime AI page analysis:', result);
+      statusLine.textContent = 'Département Vision · ' + dispatch.provider + ' : ' + panels.length + ' cadre(s) candidat(s) sur la page ' + pageNumber + '. Vérification humaine nécessaire.';
+      message('Analyse coordonnée par la direction centrale : ' + panels.length + ' cadre(s) candidat(s).');
+      console.info('MangaToAnime AI orchestration result:', dispatch);
       pdf.destroy();
       canvas.width = 1;
       canvas.height = 1;
@@ -595,6 +586,8 @@ import { Functions } from 'https://sdk.appwrite.io/web/30.1.0/functions.js';
       account = new Account(client);
       storage = new Storage(client);
       functions = new Functions(client);
+      orchestrator = createMangaOrchestrators({ functions });
+      console.info('MangaToAnime AI departments:', orchestrator.getStatus());
       try {
         currentUser = await account.get();
         uploadStatus.textContent = 'Connecté : les fichiers peuvent être envoyés dans votre espace privé.';
