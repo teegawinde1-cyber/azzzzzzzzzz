@@ -150,9 +150,9 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     uploadStatus.textContent = 'Téléchargement de l’outil de traitement PDF…';
     let PDFDocument;
     try {
-      ({ PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'));
+      ({ PDFDocument } = await import('https://esm.sh/pdf-lib@1.17.1'));
     } catch (error) {
-      throw new Error('Impossible de télécharger l’outil PDF depuis jsDelivr. Vérifiez que votre réseau autorise cdn.jsdelivr.net, puis réessayez. Détail : ' + (error && error.message ? error.message : 'chargement bloqué'));
+      throw new Error('Impossible de télécharger l’outil PDF depuis esm.sh. Vérifiez votre connexion ou réessayez plus tard. Détail : ' + (error && error.message ? error.message : 'chargement bloqué'));
     }
     uploadStatus.textContent = 'Lecture du PDF sur cet appareil…';
     let sourceBytes;
