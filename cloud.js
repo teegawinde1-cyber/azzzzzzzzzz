@@ -110,14 +110,10 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
   }
 
   async function beginEmailMfa() {
-    const factors = await account.listMfaFactors();
-    if (!factors || !factors.email) {
-      throw new Error('Le facteur e-mail n’est pas activé pour ce compte. Il faudra réinitialiser le MFA depuis les paramètres du compte Appwrite ou utiliser un compte propriétaire sans MFA.');
-    }
     const challenge = await account.createMfaChallenge({ factor: 'email' });
     mfaChallengeId = challenge.$id;
     showMfaPanel();
-    message('Un code de vérification a été envoyé à votre adresse e-mail.');
+    message('Défi MFA créé. Si le facteur e-mail est autorisé, Appwrite envoie le code à votre adresse vérifiée.');
   }
 
   async function initialize() {
