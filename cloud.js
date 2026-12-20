@@ -65,7 +65,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     const raw = error && error.message ? error.message : 'Une erreur inconnue est survenue.';
     if (/Invalid credentials|user_invalid_credentials/i.test(raw)) return 'Adresse e-mail ou mot de passe incorrect.';
     if (/origin|platform|CORS/i.test(raw)) return 'Appwrite refuse le domaine du site. Vérifiez la plateforme Web dans Appwrite.';
-    if (/network|fetch/i.test(raw)) return 'Connexion impossible. Vérifiez votre accès Internet.';
+    if (/^(failed to fetch|networkerror|load failed)$/i.test(raw.trim())) return 'Connexion impossible. Vérifiez votre accès Internet.';
     return raw + (error && error.code ? ' (' + error.code + ')' : '');
   }
 
