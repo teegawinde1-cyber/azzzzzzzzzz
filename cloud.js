@@ -1,6 +1,7 @@
 import { Client } from 'https://sdk.appwrite.io/web/30.1.0/client.js';
 import { Account } from 'https://sdk.appwrite.io/web/30.1.0/account.js';
 import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
+import { Functions } from 'https://sdk.appwrite.io/web/30.1.0/functions.js';
 
 (() => {
   'use strict';
@@ -27,6 +28,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
 
   let account = null;
   let storage = null;
+  let functions = null;
   let currentUser = null;
   let busy = false;
   let ready = false;
@@ -373,6 +375,79 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     }
   }
 
+  async function analyzeMangaPage(manifest, button, statusLine) {
+    const pageText = window.prompt('Quel numéro de page voulez-vous analyser ?', '1');
+    if (pageText === null) return;
+    const pageNumber = Number(pageText);
+    if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > manifest.pageCount) {
+      message('Numéro de page invalide. Choisissez une page entre 1 et ' + manifest.pageCount + '.');
+      return;
+    }
+    if (!functions) {
+      message('Le service d’analyse Appwrite n’est pas encore prêt.');
+      return;
+    }
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Analyse…';
+    try {
+      const part = manifest.parts.find(item => pageNumber >= item.firstPage && pageNumber <= item.lastPage);
+      if (!part) throw new Error('Segment introuvable pour la page ' + pageNumber + '.');
+      statusLine.textContent = 'Préparation de la page ' + pageNumber + '…';
+      const pdfjs = await import('https://esm.sh/pdfjs-dist@4.10.38/build/pdf.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://esm.sh/pdfjs-dist@4.10.38/build/pdf.worker.mjs';
+      const pdfBytes = await downloadCloudBytes(part.fileId);
+      const pdf = await pdfjs.getDocument({ data: pdfBytes }).promise;
+      const localPage = pageNumber - part.firstPage + 1;
+      if (localPage > pdf.numPages) throw new Error('La page demandée est absente du segment.');
+      const page = await pdf.getPage(localPage);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const scale = Math.min(1.6, 1600 / Math.max(baseViewport.width, baseViewport.height));
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error('Impossible de préparer l’image de la page sur cet appareil.');
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: context, viewport }).promise;
+      const imageBase64 = canvas.toDataURL('image/jpeg', 0.82).split(',')[1];
+      if (!imageBase64 || imageBase64.length > 12 * 1024 * 1024) {
+        throw new Error('L’image préparée est trop volumineuse. Réessayez avec une page moins détaillée.');
+      }
+      statusLine.textContent = 'Envoi de la page ' + pageNumber + ' au moteur d’analyse…';
+      const execution = await functions.createExecution({
+        functionId: 'mta-page-analyzer',
+        body: JSON.stringify({ image_base64: imageBase64 }),
+        async: false
+      });
+      if (execution.responseStatusCode < 200 || execution.responseStatusCode >= 300) {
+        let detail = execution.responseBody || 'Erreur du service d’analyse.';
+        try { detail = JSON.parse(detail).error || detail; } catch (_) {}
+        throw new Error(detail);
+      }
+      const result = typeof execution.responseBody === 'string'
+        ? JSON.parse(execution.responseBody)
+        : execution.responseBody;
+      if (!result || !result.success) throw new Error((result && result.error) || 'Résultat d’analyse invalide.');
+      const panels = Array.isArray(result.panels) ? result.panels : [];
+      statusLine.textContent = 'Page ' + pageNumber + ' analysée : ' + panels.length + ' cadre(s) candidat(s) détecté(s). Vérification humaine nécessaire.';
+      message('Analyse terminée : ' + panels.length + ' cadre(s) candidat(s) sur la page ' + pageNumber + '.');
+      console.info('MangaToAnime AI page analysis:', result);
+      pdf.destroy();
+      canvas.width = 1;
+      canvas.height = 1;
+    } catch (error) {
+      console.error('MangaToAnime AI page analysis:', error);
+      statusLine.textContent = 'Analyse de la page impossible : ' + friendlyError(error);
+      message('Analyse de la page impossible : ' + friendlyError(error));
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
   async function rebuildManga(manifest, button, statusLine) {
     button.disabled = true;
     const originalLabel = button.textContent;
@@ -446,12 +521,17 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       analyze.className = 'outline-btn cloud-download';
       analyze.textContent = 'Analyser les pages';
       analyze.disabled = true;
+      const analyzeOne = document.createElement('button');
+      analyzeOne.type = 'button';
+      analyzeOne.className = 'outline-btn cloud-download';
+      analyzeOne.textContent = 'Détecter les cases d’une page';
+      analyzeOne.disabled = true;
       const rebuild = document.createElement('button');
       rebuild.type = 'button';
       rebuild.className = 'outline-btn cloud-download';
       rebuild.textContent = 'Reconstituer le manga';
       rebuild.disabled = true;
-      actions.append(verify, analyze, rebuild);
+      actions.append(verify, analyze, analyzeOne, rebuild);
       card.append(info, actions);
       cloudFileList.append(card);
       readMangaManifest(indexFile).then(manifest => {
@@ -459,9 +539,11 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
         state.textContent = 'Index vérifié. Les segments sont présents dans le cloud.';
         verify.disabled = false;
         analyze.disabled = false;
+        analyzeOne.disabled = false;
         rebuild.disabled = false;
         verify.addEventListener('click', () => verifyMangaPages(manifest, verify, state));
         analyze.addEventListener('click', () => analyzeMangaStructure(manifest, analyze, state));
+        analyzeOne.addEventListener('click', () => analyzeMangaPage(manifest, analyzeOne, state));
         rebuild.addEventListener('click', () => rebuildManga(manifest, rebuild, state));
       }).catch(error => {
         console.error('MangaToAnime AI index:', error);
@@ -512,6 +594,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       const client = new Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
       account = new Account(client);
       storage = new Storage(client);
+      functions = new Functions(client);
       try {
         currentUser = await account.get();
         uploadStatus.textContent = 'Connecté : les fichiers peuvent être envoyés dans votre espace privé.';
