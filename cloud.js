@@ -122,6 +122,100 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
   }
 
 
+
+  const MAX_CLOUD_FILE = 40 * 1024 * 1024;
+  const PDF_PART_TARGET = 38 * 1024 * 1024;
+
+  function ownerPermissions() {
+    const owner = 'user:' + currentUser.$id;
+    return ['read("' + owner + '")', 'update("' + owner + '")', 'delete("' + owner + '")'];
+  }
+
+  function newCloudId() {
+    return (window.crypto && window.crypto.randomUUID)
+      ? window.crypto.randomUUID()
+      : ('mta' + Date.now() + Math.random().toString(36).slice(2, 12));
+  }
+
+  async function uploadCloudFile(file) {
+    return storage.createFile({
+      bucketId: BUCKET_ID,
+      fileId: newCloudId(),
+      file,
+      permissions: ownerPermissions()
+    });
+  }
+
+  async function splitAndUploadPdf(item) {
+    uploadStatus.textContent = 'Préparation du PDF volumineux…';
+    const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+    const sourceBytes = await item.file.arrayBuffer();
+    const sourcePdf = await PDFDocument.load(sourceBytes, { ignoreEncryption: false });
+    const totalPages = sourcePdf.getPageCount();
+    if (!totalPages) throw new Error('Ce PDF ne contient aucune page lisible.');
+
+    const safeBase = item.file.name.replace(/\\.pdf$/i, '').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 70) || 'manga';
+    const parts = [];
+
+    async function createRange(start, end) {
+      const partPdf = await PDFDocument.create();
+      const indexes = Array.from({ length: end - start }, (_, i) => start + i);
+      const copied = await partPdf.copyPages(sourcePdf, indexes);
+      copied.forEach(page => partPdf.addPage(page));
+      const bytes = await partPdf.save();
+      if (bytes.byteLength > PDF_PART_TARGET) {
+        if (end - start <= 1) {
+          throw new Error('Une page dépasse à elle seule la taille autorisée. Ce PDF nécessite une méthode de traitement différente.');
+        }
+        const middle = start + Math.floor((end - start) / 2);
+        await createRange(start, middle);
+        await createRange(middle, end);
+        return;
+      }
+      const number = String(parts.length + 1).padStart(3, '0');
+      const partName = safeBase + '.part-' + number + '.pdf';
+      const partFile = new File([bytes], partName, { type: 'application/pdf' });
+      uploadStatus.textContent = 'Envoi de la partie ' + (parts.length + 1) + ' : pages ' + (start + 1) + ' à ' + end + '…';
+      const uploaded = await uploadCloudFile(partFile);
+      parts.push({
+        fileId: uploaded.$id,
+        name: partName,
+        part: Number(number),
+        firstPage: start + 1,
+        lastPage: end,
+        size: bytes.byteLength
+      });
+    }
+
+    await createRange(0, totalPages);
+    const manifest = {
+      format: 'mangatoanime-pdf-parts-v1',
+      originalName: item.file.name,
+      originalSize: item.file.size,
+      pageCount: totalPages,
+      partCount: parts.length,
+      parts
+    };
+    const manifestFile = new File(
+      [JSON.stringify(manifest, null, 2)],
+      safeBase + '.mta-manifest.json',
+      { type: 'application/json' }
+    );
+    uploadStatus.textContent = 'Enregistrement de l’index du manga…';
+    const savedManifest = await uploadCloudFile(manifestFile);
+    return savedManifest.$id;
+  }
+
+  async function uploadWorkspaceItem(item) {
+    if (item.file.size <= MAX_CLOUD_FILE) {
+      const uploaded = await uploadCloudFile(item.file);
+      return uploaded.$id;
+    }
+    const pdf = item.isPdf || item.file.type === 'application/pdf' || /\\.pdf$/i.test(item.file.name);
+    if (!pdf) throw new Error('Les fichiers image de plus de 40 Mo ne sont pas encore pris en charge.');
+    return splitAndUploadPdf(item);
+  }
+
   function formatBytes(bytes) {
     if (!Number.isFinite(bytes)) return 'Taille inconnue';
     if (bytes < 1024) return bytes + ' octets';
@@ -280,19 +374,8 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     for (const item of pending) {
       uploadStatus.textContent = 'Envoi de ' + (sent + failed + 1) + '/' + pending.length + ' : ' + item.file.name;
       try {
-        const owner = 'user:' + currentUser.$id;
-        const permissions = [
-          'read("' + owner + '")',
-          'update("' + owner + '")',
-          'delete("' + owner + '")'
-        ];
-        const uploaded = await storage.createFile({
-          bucketId: BUCKET_ID,
-          fileId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : ('mta' + Date.now() + Math.random().toString(36).slice(2, 12)),
-          file: item.file,
-          permissions
-        });
-        window.MangaWorkspace.markUploaded(item.id, uploaded.$id);
+        const cloudFileId = await uploadWorkspaceItem(item);
+        window.MangaWorkspace.markUploaded(item.id, cloudFileId);
         sent += 1;
       } catch (error) {
         failed += 1;
