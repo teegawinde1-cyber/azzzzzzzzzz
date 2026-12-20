@@ -196,10 +196,17 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       partCount: parts.length,
       parts
     };
+    // Keep the index as a valid PDF because the private Appwrite bucket
+    // only accepts PDF and image MIME types.
+    const indexPdf = await PDFDocument.create();
+    indexPdf.setTitle(item.file.name);
+    indexPdf.setSubject(JSON.stringify(manifest));
+    indexPdf.addPage([300, 120]);
+    const indexBytes = await indexPdf.save();
     const manifestFile = new File(
-      [JSON.stringify(manifest, null, 2)],
-      safeBase + '.mta-manifest.json',
-      { type: 'application/json' }
+      [indexBytes],
+      safeBase + '.mta-index.pdf',
+      { type: 'application/pdf' }
     );
     uploadStatus.textContent = 'Enregistrement de l’index du manga…';
     const savedManifest = await uploadCloudFile(manifestFile);
