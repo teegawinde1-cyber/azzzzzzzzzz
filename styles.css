@@ -69,3 +69,17 @@
 .cloud-modal-close{position:absolute;right:14px;top:10px;border:0;background:transparent;color:#aab6cb;font-size:24px;cursor:pointer}
 .cloud-modal-help{font-size:9px!important;color:#8291aa!important;margin-top:16px}
 @media(max-width:650px){.cloud-modal-card{padding:20px}.cloud-upload-row .primary-btn{width:100%}}
+
+/* Private cloud library */
+.cloud-library{margin-top:16px;padding:14px;background:#0e1729}
+.cloud-library-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.cloud-library-heading h2{font:600 15px 'Space Grotesk';margin:5px 0}
+.cloud-library-heading p{font-size:10px;color:var(--muted);margin:4px 0 0;line-height:1.5}
+.cloud-library-status{font-size:10px;color:#9aa9c1;line-height:1.5;margin:13px 0}
+.cloud-file-list{display:grid;gap:8px}
+.cloud-file-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #2a3853;border-radius:8px;background:#111a2d}
+.cloud-file-info{min-width:0;flex:1}
+.cloud-file-info strong{display:block;font-size:10px;color:#e5e9f4;overflow-wrap:anywhere}
+.cloud-file-info small{display:block;font-size:9px;color:#8796af;margin-top:4px}
+.cloud-download{white-space:nowrap;text-decoration:none;font-size:9px}
+@media(max-width:650px){.cloud-library-heading{align-items:stretch;flex-direction:column}.cloud-library-heading .outline-btn{width:100%}.cloud-file-row{align-items:flex-start;flex-direction:column}.cloud-download{width:100%;text-align:center}}
