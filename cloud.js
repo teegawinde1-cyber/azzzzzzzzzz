@@ -159,7 +159,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
   }
 
   async function refreshCloudLibrary() {
-    if (!storage || !currentUser || busy) return;
+    if (!storage || !currentUser) return;
     cloudLibraryStatus.textContent = 'Chargement de votre bibliothèque cloud…';
     if (cloudRefreshButton) cloudRefreshButton.disabled = true;
     try {
