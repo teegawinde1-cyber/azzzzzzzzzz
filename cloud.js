@@ -102,6 +102,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       uploadStatus.textContent = 'Connecté : votre espace cloud privé est prêt.';
       updateUI();
       message('Vérification réussie. Votre studio est connecté.');
+      await refreshCloudLibrary();
     } catch (error) {
       console.error('MangaToAnime AI MFA verification:', error);
       message('Code non accepté : ' + friendlyError(error));
