@@ -166,7 +166,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     const totalPages = sourcePdf.getPageCount();
     if (!totalPages) throw new Error('Ce PDF ne contient aucune page lisible.');
 
-    const safeBase = item.file.name.replace(/\\.pdf$/i, '').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 70) || 'manga';
+    const safeBase = item.file.name.replace(/\.pdf$/i, '').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 70) || 'manga';
     const parts = [];
 
     async function createRange(start, end) {
@@ -239,7 +239,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
         throw new Error('Échec de l’envoi direct vers Appwrite. ' + friendlyError(error));
       }
     }
-    const pdf = item.isPdf || item.file.type === 'application/pdf' || /\\.pdf$/i.test(item.file.name);
+    const pdf = item.isPdf || item.file.type === 'application/pdf' || /\.pdf$/i.test(item.file.name);
     if (!pdf) throw new Error('Les fichiers image de plus de 40 Mo ne sont pas encore pris en charge.');
     return splitAndUploadPdf(item);
   }
@@ -322,15 +322,14 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       return;
     }
     cloudLibraryStatus.textContent = files.length + ' fichier(s) dans votre espace cloud privé.';
-    const indexes = files.filter(file => /\\.mta-index\\.pdf$/i.test(file.name || ''));
-    const partIds = new Set();
+    const indexes = files.filter(file => /\.mta-index\.pdf$/i.test(file.name || ''));
     for (const indexFile of indexes) {
       const card = document.createElement('article');
       card.className = 'cloud-file-row cloud-manga-card';
       const info = document.createElement('div');
       info.className = 'cloud-file-info';
       const title = document.createElement('strong');
-      title.textContent = (indexFile.name || 'Manga').replace(/\\.mta-index\\.pdf$/i, '').replace(/_/g, ' ');
+      title.textContent = (indexFile.name || 'Manga').replace(/\.mta-index\.pdf$/i, '').replace(/_/g, ' ');
       const meta = document.createElement('small');
       meta.textContent = 'Index du manga · ' + formatBytes(indexFile.sizeOriginal);
       const state = document.createElement('small');
@@ -344,7 +343,6 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       card.append(info, rebuild);
       cloudFileList.append(card);
       readMangaManifest(indexFile).then(manifest => {
-        manifest.parts.forEach(part => partIds.add(part.fileId));
         meta.textContent = manifest.pageCount + ' pages · ' + manifest.partCount + ' segments · ' + formatBytes(manifest.originalSize);
         state.textContent = 'Index vérifié. Les segments sont présents dans le cloud.';
         rebuild.disabled = false;
@@ -356,7 +354,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     }
     const indexedIds = new Set(indexes.map(file => file.$id));
     for (const file of files) {
-      if (indexedIds.has(file.$id) || /\\.part-\\d+\\.pdf$/i.test(file.name || '')) continue;
+      if (indexedIds.has(file.$id) || /\.part-\\d+\.pdf$/i.test(file.name || '')) continue;
       const row = document.createElement('article');
       row.className = 'cloud-file-row';
       const info = document.createElement('div');
