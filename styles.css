@@ -88,3 +88,9 @@
 .cloud-manga-card .cloud-file-info small:last-child{color:#9eadd0}
 .cloud-manga-card .cloud-download{background:#29234b;color:#d8d0ff;border-color:#51477d;cursor:pointer}
 .cloud-manga-card .cloud-download:disabled{opacity:.5;cursor:wait}
+
+
+/* Cloud manga verification actions */
+.cloud-manga-actions{display:grid;gap:7px;min-width:145px}
+.cloud-manga-actions button{width:100%;text-align:center}
+@media(max-width:650px){.cloud-manga-actions{width:100%}}
