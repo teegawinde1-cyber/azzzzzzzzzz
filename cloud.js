@@ -27,6 +27,8 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
   let currentUser = null;
   let busy = false;
   let ready = false;
+  let mfaChallengeId = null;
+  let mfaPanel = null;
 
   function message(text) {
     const toast = el('toast');
@@ -61,6 +63,61 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     if (/origin|platform|CORS/i.test(raw)) return 'Appwrite refuse le domaine du site. Vérifiez la plateforme Web dans Appwrite.';
     if (/network|fetch/i.test(raw)) return 'Connexion impossible. Vérifiez votre accès Internet.';
     return raw + (error && error.code ? ' (' + error.code + ')' : '');
+  }
+
+  function showMfaPanel() {
+    if (!mfaPanel) {
+      mfaPanel = document.createElement('div');
+      mfaPanel.id = 'cloudMfaPanel';
+      mfaPanel.innerHTML = '<p class="cloud-modal-help">Un code de sécurité vient d’être demandé par e-mail. Saisissez-le ci-dessous.</p><label for="cloudMfaCode">Code reçu par e-mail</label><input id="cloudMfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code de vérification"><button class="primary-btn" id="cloudMfaVerify" type="button">Vérifier le code</button>';
+      form.insertAdjacentElement('afterend', mfaPanel);
+      document.getElementById('cloudMfaVerify').addEventListener('click', verifyMfaCode);
+    }
+    form.hidden = true;
+    mfaPanel.hidden = false;
+  }
+
+  async function verifyMfaCode() {
+    const codeInput = el('cloudMfaCode');
+    const verifyButton = el('cloudMfaVerify');
+    const otp = codeInput.value.trim();
+    if (!mfaChallengeId || !otp) {
+      message('Saisissez le code reçu par e-mail.');
+      return;
+    }
+    busy = true;
+    verifyButton.disabled = true;
+    verifyButton.textContent = 'Vérification…';
+    try {
+      await account.updateMfaChallenge({ challengeId: mfaChallengeId, otp });
+      currentUser = await account.get();
+      mfaChallengeId = null;
+      passwordInput.value = '';
+      mfaPanel.hidden = true;
+      logoutButton.hidden = false;
+      uploadStatus.textContent = 'Connecté : votre espace cloud privé est prêt.';
+      updateUI();
+      message('Vérification réussie. Votre studio est connecté.');
+    } catch (error) {
+      console.error('MangaToAnime AI MFA verification:', error);
+      message('Code non accepté : ' + friendlyError(error));
+    } finally {
+      busy = false;
+      verifyButton.disabled = false;
+      verifyButton.textContent = 'Vérifier le code';
+      updateUI();
+    }
+  }
+
+  async function beginEmailMfa() {
+    const factors = await account.listMfaFactors();
+    if (!factors || !factors.email) {
+      throw new Error('Le facteur e-mail n’est pas activé pour ce compte. Il faudra réinitialiser le MFA depuis les paramètres du compte Appwrite ou utiliser un compte propriétaire sans MFA.');
+    }
+    const challenge = await account.createMfaChallenge({ factor: 'email' });
+    mfaChallengeId = challenge.$id;
+    showMfaPanel();
+    message('Un code de vérification a été envoyé à votre adresse e-mail.');
   }
 
   async function initialize() {
@@ -113,7 +170,16 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       message('Connexion réussie. Votre studio est relié à Appwrite.');
     } catch (error) {
       console.error('MangaToAnime AI login:', error);
-      message('Connexion impossible : ' + friendlyError(error));
+      if (error && (error.type === 'user_more_factors_required' || error.code === 401 && /more factors/i.test(error.message || ''))) {
+        try {
+          await beginEmailMfa();
+        } catch (mfaError) {
+          console.error('MangaToAnime AI MFA setup:', mfaError);
+          message('La vérification par e-mail est indisponible : ' + friendlyError(mfaError));
+        }
+      } else {
+        message('Connexion impossible : ' + friendlyError(error));
+      }
     } finally {
       busy = false;
       submitButton.disabled = false;
