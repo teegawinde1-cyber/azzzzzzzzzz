@@ -4,7 +4,7 @@
   const ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
   const PROJECT_ID = '6b27171c0016c109c8f0';
   const BUCKET_ID = 'manga-sources';
-  const sdk = window.Appwrite;
+  const sdk = window.Appwrite || window.appwrite || null;
 
   const loginButton = document.getElementById('cloudLoginBtn');
   const modal = document.getElementById('cloudModal');
@@ -76,14 +76,23 @@
   }
 
   async function initialize() {
-    if (!sdk) {
+    if (!sdk || !sdk.Client || !sdk.Account || !sdk.Storage) {
       status.textContent = 'SDK indisponible';
-      uploadStatus.textContent = 'Le module Appwrite n’a pas pu être chargé.';
+      uploadStatus.textContent = 'Le SDK Appwrite n’a pas été chargé. Actualisez la page ou vérifiez votre connexion Internet.';
+      loginButton.disabled = true;
+      submitButton.disabled = true;
       return;
     }
-    const client = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
-    account = new sdk.Account(client);
-    storage = new sdk.Storage(client);
+    try {
+      const client = new sdk.Client().setEndpoint(ENDPOINT).setProject(PROJECT_ID);
+      account = new sdk.Account(client);
+      storage = new sdk.Storage(client);
+    } catch (error) {
+      console.error('Appwrite initialization failed:', error);
+      status.textContent = 'Erreur Appwrite';
+      uploadStatus.textContent = 'Initialisation Appwrite impossible : ' + (error.message || 'erreur inconnue');
+      return;
+    }
     try {
       currentUser = await account.get();
       uploadStatus.textContent = 'Connecté : les fichiers peuvent être envoyés dans votre espace privé.';
@@ -101,6 +110,10 @@
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy) return;
+    if (!account) {
+      message('Le module Appwrite ne s’est pas initialisé. Actualisez la page et réessayez.');
+      return;
+    }
     busy = true;
     submitButton.disabled = true;
     submitButton.textContent = 'Connexion…';
@@ -145,7 +158,7 @@
   });
 
   uploadButton.addEventListener('click', async () => {
-    if (!currentUser || busy || !window.MangaWorkspace) return;
+    if (!currentUser || busy || !window.MangaWorkspace || !storage) return;
     const files = window.MangaWorkspace.getFiles();
     const pending = files.filter(item => !item.cloudFileId);
     if (!pending.length) {
