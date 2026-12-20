@@ -147,10 +147,22 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
   }
 
   async function splitAndUploadPdf(item) {
-    uploadStatus.textContent = 'Préparation du PDF volumineux…';
-    const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
-    const sourceBytes = await item.file.arrayBuffer();
-    const sourcePdf = await PDFDocument.load(sourceBytes, { ignoreEncryption: false });
+    uploadStatus.textContent = 'Téléchargement de l’outil de traitement PDF…';
+    let PDFDocument;
+    try {
+      ({ PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm'));
+    } catch (error) {
+      throw new Error('Impossible de télécharger l’outil PDF depuis jsDelivr. Vérifiez que votre réseau autorise cdn.jsdelivr.net, puis réessayez. Détail : ' + (error && error.message ? error.message : 'chargement bloqué'));
+    }
+    uploadStatus.textContent = 'Lecture du PDF sur cet appareil…';
+    let sourceBytes;
+    let sourcePdf;
+    try {
+      sourceBytes = await item.file.arrayBuffer();
+      sourcePdf = await PDFDocument.load(sourceBytes, { ignoreEncryption: false });
+    } catch (error) {
+      throw new Error('Le navigateur n’a pas réussi à lire ou ouvrir le PDF. Détail : ' + (error && error.message ? error.message : 'lecture impossible'));
+    }
     const totalPages = sourcePdf.getPageCount();
     if (!totalPages) throw new Error('Ce PDF ne contient aucune page lisible.');
 
@@ -176,7 +188,12 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       const partName = safeBase + '.part-' + number + '.pdf';
       const partFile = new File([bytes], partName, { type: 'application/pdf' });
       uploadStatus.textContent = 'Envoi de la partie ' + (parts.length + 1) + ' : pages ' + (start + 1) + ' à ' + end + '…';
-      const uploaded = await uploadCloudFile(partFile);
+      let uploaded;
+      try {
+        uploaded = await uploadCloudFile(partFile);
+      } catch (error) {
+        throw new Error('Échec de l’envoi de la partie ' + number + ' (pages ' + (start + 1) + ' à ' + end + ') vers Appwrite. ' + friendlyError(error));
+      }
       parts.push({
         fileId: uploaded.$id,
         name: partName,
@@ -215,8 +232,12 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
 
   async function uploadWorkspaceItem(item) {
     if (item.file.size <= MAX_CLOUD_FILE) {
-      const uploaded = await uploadCloudFile(item.file);
-      return uploaded.$id;
+      try {
+        const uploaded = await uploadCloudFile(item.file);
+        return uploaded.$id;
+      } catch (error) {
+        throw new Error('Échec de l’envoi direct vers Appwrite. ' + friendlyError(error));
+      }
     }
     const pdf = item.isPdf || item.file.type === 'application/pdf' || /\\.pdf$/i.test(item.file.name);
     if (!pdf) throw new Error('Les fichiers image de plus de 40 Mo ne sont pas encore pris en charge.');
