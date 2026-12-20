@@ -251,6 +251,69 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     return (bytes / (1024 * 1024)).toFixed(2) + ' Mo';
   }
 
+  function fileDownloadUrl(fileId) {
+    return storage.getFileDownload({ bucketId: BUCKET_ID, fileId }).toString();
+  }
+
+  async function downloadCloudBytes(fileId) {
+    const response = await fetch(fileDownloadUrl(fileId), { credentials: 'include' });
+    if (!response.ok) throw new Error('Téléchargement Appwrite impossible (HTTP ' + response.status + ').');
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  async function readMangaManifest(indexFile) {
+    const { PDFDocument } = await import('https://esm.sh/pdf-lib@1.17.1');
+    const bytes = await downloadCloudBytes(indexFile.$id);
+    const indexPdf = await PDFDocument.load(bytes);
+    const raw = indexPdf.getSubject();
+    if (!raw) throw new Error('Index du manga vide ou illisible.');
+    const manifest = JSON.parse(raw);
+    if (manifest.format !== 'mangatoanime-pdf-parts-v1' || !Array.isArray(manifest.parts) || !manifest.parts.length) {
+      throw new Error('Format d’index non reconnu.');
+    }
+    return manifest;
+  }
+
+  async function rebuildManga(manifest, button, statusLine) {
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    try {
+      const { PDFDocument } = await import('https://esm.sh/pdf-lib@1.17.1');
+      const merged = await PDFDocument.create();
+      const orderedParts = manifest.parts.slice().sort((a, b) => a.part - b.part);
+      for (let i = 0; i < orderedParts.length; i++) {
+        const part = orderedParts[i];
+        statusLine.textContent = 'Reconstitution : partie ' + (i + 1) + '/' + orderedParts.length + ' (pages ' + part.firstPage + ' à ' + part.lastPage + ')…';
+        const bytes = await downloadCloudBytes(part.fileId);
+        const source = await PDFDocument.load(bytes);
+        const pageIndexes = Array.from({ length: source.getPageCount() }, (_, page) => page);
+        const copied = await merged.copyPages(source, pageIndexes);
+        copied.forEach(page => merged.addPage(page));
+      }
+      statusLine.textContent = 'Création du PDF complet…';
+      const finalBytes = await merged.save();
+      const blob = new Blob([finalBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const safeName = (manifest.originalName || 'manga-reconstitue').replace(/[^a-z0-9._-]+/gi, '_');
+      link.href = url;
+      link.download = safeName.toLowerCase().endsWith('.pdf') ? safeName : safeName + '.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      statusLine.textContent = 'Manga reconstitué : ' + manifest.pageCount + ' pages. Le téléchargement a été lancé.';
+      message('Le manga complet a été reconstitué et son téléchargement a commencé.');
+    } catch (error) {
+      console.error('MangaToAnime AI manga reconstruction:', error);
+      statusLine.textContent = 'Reconstitution impossible : ' + friendlyError(error);
+      message('Erreur pendant la reconstitution : ' + friendlyError(error));
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
   function renderCloudFiles(files) {
     if (!cloudFileList || !cloudLibraryStatus) return;
     cloudFileList.replaceChildren();
@@ -259,7 +322,41 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       return;
     }
     cloudLibraryStatus.textContent = files.length + ' fichier(s) dans votre espace cloud privé.';
+    const indexes = files.filter(file => /\\.mta-index\\.pdf$/i.test(file.name || ''));
+    const partIds = new Set();
+    for (const indexFile of indexes) {
+      const card = document.createElement('article');
+      card.className = 'cloud-file-row cloud-manga-card';
+      const info = document.createElement('div');
+      info.className = 'cloud-file-info';
+      const title = document.createElement('strong');
+      title.textContent = (indexFile.name || 'Manga').replace(/\\.mta-index\\.pdf$/i, '').replace(/_/g, ' ');
+      const meta = document.createElement('small');
+      meta.textContent = 'Index du manga · ' + formatBytes(indexFile.sizeOriginal);
+      const state = document.createElement('small');
+      state.textContent = 'Lecture de l’index…';
+      info.append(title, meta, state);
+      const rebuild = document.createElement('button');
+      rebuild.type = 'button';
+      rebuild.className = 'outline-btn cloud-download';
+      rebuild.textContent = 'Reconstituer le manga';
+      rebuild.disabled = true;
+      card.append(info, rebuild);
+      cloudFileList.append(card);
+      readMangaManifest(indexFile).then(manifest => {
+        manifest.parts.forEach(part => partIds.add(part.fileId));
+        meta.textContent = manifest.pageCount + ' pages · ' + manifest.partCount + ' segments · ' + formatBytes(manifest.originalSize);
+        state.textContent = 'Index vérifié. Les segments sont présents dans le cloud.';
+        rebuild.disabled = false;
+        rebuild.addEventListener('click', () => rebuildManga(manifest, rebuild, state));
+      }).catch(error => {
+        console.error('MangaToAnime AI index:', error);
+        state.textContent = 'Index illisible : ' + friendlyError(error);
+      });
+    }
+    const indexedIds = new Set(indexes.map(file => file.$id));
     for (const file of files) {
+      if (indexedIds.has(file.$id) || /\\.part-\\d+\\.pdf$/i.test(file.name || '')) continue;
       const row = document.createElement('article');
       row.className = 'cloud-file-row';
       const info = document.createElement('div');
@@ -273,7 +370,7 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       const download = document.createElement('a');
       download.className = 'outline-btn cloud-download';
       download.textContent = 'Télécharger';
-      download.href = storage.getFileDownload({ bucketId: BUCKET_ID, fileId: file.$id });
+      download.href = fileDownloadUrl(file.$id);
       download.setAttribute('download', file.name || 'manga');
       download.rel = 'noopener';
       row.append(info, download);
