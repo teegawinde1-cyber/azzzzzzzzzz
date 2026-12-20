@@ -274,6 +274,44 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
     return manifest;
   }
 
+  async function verifyMangaPages(manifest, button, statusLine) {
+    const originalLabel = button.textContent;
+    button.disabled = true;
+    let verifiedPages = 0;
+    try {
+      const { PDFDocument } = await import('https://esm.sh/pdf-lib@1.17.1');
+      const orderedParts = manifest.parts.slice().sort((a, b) => a.part - b.part);
+      for (let i = 0; i < orderedParts.length; i++) {
+        const part = orderedParts[i];
+        const expectedFirst = verifiedPages + 1;
+        if (part.firstPage !== expectedFirst || part.lastPage < part.firstPage) {
+          throw new Error('Ordre des pages incohérent dans le segment ' + (i + 1) + '.');
+        }
+        statusLine.textContent = 'Vérification des pages : segment ' + (i + 1) + '/' + orderedParts.length + '…';
+        const bytes = await downloadCloudBytes(part.fileId);
+        const pdf = await PDFDocument.load(bytes);
+        const actualCount = pdf.getPageCount();
+        const expectedCount = part.lastPage - part.firstPage + 1;
+        if (actualCount !== expectedCount) {
+          throw new Error('Le segment ' + (i + 1) + ' contient ' + actualCount + ' page(s), au lieu de ' + expectedCount + '.');
+        }
+        verifiedPages += actualCount;
+      }
+      if (verifiedPages !== manifest.pageCount) {
+        throw new Error('Nombre total de pages incorrect : ' + verifiedPages + ' sur ' + manifest.pageCount + '.');
+      }
+      statusLine.textContent = 'Vérification terminée : ' + verifiedPages + ' pages réparties sur ' + orderedParts.length + ' segments. Le manga est prêt pour l’analyse.';
+      message('Vérification réussie : les ' + verifiedPages + ' pages sont présentes et dans le bon ordre.');
+    } catch (error) {
+      console.error('MangaToAnime AI page verification:', error);
+      statusLine.textContent = 'Vérification impossible : ' + friendlyError(error);
+      message('Vérification des pages : ' + friendlyError(error));
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
   async function rebuildManga(manifest, button, statusLine) {
     button.disabled = true;
     const originalLabel = button.textContent;
@@ -335,17 +373,27 @@ import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
       const state = document.createElement('small');
       state.textContent = 'Lecture de l’index…';
       info.append(title, meta, state);
+      const actions = document.createElement('div');
+      actions.className = 'cloud-manga-actions';
+      const verify = document.createElement('button');
+      verify.type = 'button';
+      verify.className = 'outline-btn cloud-download';
+      verify.textContent = 'Vérifier les pages';
+      verify.disabled = true;
       const rebuild = document.createElement('button');
       rebuild.type = 'button';
       rebuild.className = 'outline-btn cloud-download';
       rebuild.textContent = 'Reconstituer le manga';
       rebuild.disabled = true;
-      card.append(info, rebuild);
+      actions.append(verify, rebuild);
+      card.append(info, actions);
       cloudFileList.append(card);
       readMangaManifest(indexFile).then(manifest => {
         meta.textContent = manifest.pageCount + ' pages · ' + manifest.partCount + ' segments · ' + formatBytes(manifest.originalSize);
         state.textContent = 'Index vérifié. Les segments sont présents dans le cloud.';
+        verify.disabled = false;
         rebuild.disabled = false;
+        verify.addEventListener('click', () => verifyMangaPages(manifest, verify, state));
         rebuild.addEventListener('click', () => rebuildManga(manifest, rebuild, state));
       }).catch(error => {
         console.error('MangaToAnime AI index:', error);
