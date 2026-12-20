@@ -1,8 +1,6 @@
 import { Client } from 'https://sdk.appwrite.io/web/30.1.0/client.js';
 import { Account } from 'https://sdk.appwrite.io/web/30.1.0/account.js';
 import { Storage } from 'https://sdk.appwrite.io/web/30.1.0/storage.js';
-import { ID } from 'https://sdk.appwrite.io/web/30.1.0/id.js';
-import { Permission, Role } from 'https://sdk.appwrite.io/web/30.1.0/permission.js';
 
 (() => {
   'use strict';
@@ -157,14 +155,15 @@ import { Permission, Role } from 'https://sdk.appwrite.io/web/30.1.0/permission.
     for (const item of pending) {
       uploadStatus.textContent = 'Envoi de ' + (sent + failed + 1) + '/' + pending.length + ' : ' + item.file.name;
       try {
+        const owner = 'user:' + currentUser.$id;
         const permissions = [
-          Permission.read(Role.user(currentUser.$id)),
-          Permission.update(Role.user(currentUser.$id)),
-          Permission.delete(Role.user(currentUser.$id))
+          'read("' + owner + '")',
+          'update("' + owner + '")',
+          'delete("' + owner + '")'
         ];
         const uploaded = await storage.createFile({
           bucketId: BUCKET_ID,
-          fileId: ID.unique(),
+          fileId: (window.crypto && window.crypto.randomUUID) ? window.crypto.randomUUID() : ('mta' + Date.now() + Math.random().toString(36).slice(2, 12)),
           file: item.file,
           permissions
         });
